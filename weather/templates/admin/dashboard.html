@@ -1,0 +1,298 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Data Visualization System</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 16px;
+            background-color: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        .container {
+            height: calc(100vh - 32px);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .top-row {
+            display: flex;
+            gap: 16px;
+            height: 120px;
+        }
+        .charts-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .charts-row {
+            display: flex;
+            gap: 16px;
+            flex: 1;
+        }
+        .card {
+            background: #fff;
+            border-radius: 4px;
+            box-shadow: 0 2px 12px 0 rgba(0,0,0,.1);
+            display: flex;
+            flex-direction: column;
+        }
+        .card-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            color: #333;
+            font-weight: 500;
+        }
+        .card-body {
+            padding: 12px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .city-select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        .overview-item {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0 16px;
+        }
+        .overview-title {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        .overview-value {
+            color: #1890ff;
+            font-size: 20px;
+            margin: 0;
+        }
+        .overview-unit {
+            font-size: 12px;
+            color: #999;
+            margin-left: 4px;
+        }
+        .overview-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+            font-size: 13px;
+            color: #666;
+        }
+        .chart-container {
+            flex: 1;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-row">
+            <div class="card" style="width: 200px;">
+                <div class="card-header">City Selection</div>
+                <div class="card-body">
+                    <select id="citySelect" class="city-select"></select>
+                </div>
+            </div>
+            <div class="card" style="flex: 1;">
+                <div class="card-body">
+                    <div id="weatherOverview" class="overview-item"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="charts-row">
+                <div class="card" style="flex: 1;">
+                    <div class="card-header">Temperature Trend Analysis</div>
+                    <div class="card-body">
+                        <div id="temperatureChart" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="card" style="flex: 1;">
+                    <div class="card-header">Humidity Change Trend</div>
+                    <div class="card-body">
+                        <div id="humidityChart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="charts-row">
+                <div class="card" style="flex: 1;">
+                    <div class="card-header">Rainfall Statistics</div>
+                    <div class="card-body">
+                        <div id="rainfallChart" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="card" style="flex: 1;">
+                    <div class="card-header">Air Quality Index</div>
+                    <div class="card-body">
+                        <div id="aqiChart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'js/echarts.min.js' %}"></script>
+    <script>
+        let charts = {};
+        let selectedCity = 'Beijing';
+
+        // Initialize
+        function init() {
+            loadCities();
+            initCharts();
+            window.addEventListener('resize', resizeCharts);
+        }
+
+        // Load cities list
+        function loadCities() {
+            fetch('/api/cities/')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('citySelect');
+                    data.forEach(city => {
+                        const option = document.createElement('option');
+                        option.value = city;
+                        option.textContent = city;
+                        select.appendChild(option);
+                    });
+                    select.value = selectedCity;
+                    select.addEventListener('change', (e) => {
+                        selectedCity = e.target.value;
+                        updateCharts();
+                    });
+                    loadLatestData();
+                });
+        }
+
+        // Load latest weather data
+        function loadLatestData() {
+            fetch('/api/latest_weather/')
+                .then(response => response.json())
+                .then(data => {
+                    const overview = document.getElementById('weatherOverview');
+                    const cityData = data.find(item => item.city === selectedCity);
+                    if (cityData) {
+                        overview.innerHTML = `
+                            <div class="overview-title">${cityData.collection_time} Weather Overview</div>
+                            <p class="overview-value">${cityData.temperature_avg}<span class="overview-unit">℃</span></p>
+                            <div class="overview-footer">
+                                <span>Humidity: ${cityData.humidity}%</span>
+                                <span>${cityData.air_quality}</span>
+                            </div>
+                        `;
+                    }
+                });
+        }
+
+        // Initialize charts
+        function initCharts() {
+            charts.temperature = echarts.init(document.getElementById('temperatureChart'));
+            charts.humidity = echarts.init(document.getElementById('humidityChart'));
+            charts.rainfall = echarts.init(document.getElementById('rainfallChart'));
+            charts.aqi = echarts.init(document.getElementById('aqiChart'));
+            updateCharts();
+        }
+
+        // Resize charts
+        function resizeCharts() {
+            Object.values(charts).forEach(chart => chart.resize());
+        }
+
+        // Update all charts
+        function updateCharts() {
+            fetch(`/api/weather_data/${selectedCity}/`)
+                .then(response => response.json())
+                .then(data => {
+                    updateTemperatureChart(data);
+                    updateHumidityChart(data);
+                    updateRainfallChart(data);
+                    updateAQIChart(data);
+                    loadLatestData();
+                });
+        }
+
+        // Update temperature chart
+        function updateTemperatureChart(data) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['Max Temperature', 'Min Temperature', 'Avg Temperature'] },
+                xAxis: { type: 'category', data: data.dates },
+                yAxis: { type: 'value', name: 'Temperature(℃)' },
+                series: [
+                    { name: 'Max Temperature', type: 'line', data: data.max_temps },
+                    { name: 'Min Temperature', type: 'line', data: data.min_temps },
+                    { name: 'Avg Temperature', type: 'line', data: data.avg_temps }
+                ]
+            };
+            charts.temperature.setOption(option);
+        }
+
+        // Update humidity chart
+        function updateHumidityChart(data) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: data.dates },
+                yAxis: { type: 'value', name: 'Humidity(%)' },
+                series: [{
+                    name: 'Humidity',
+                    type: 'line',
+                    data: data.humidity,
+                    areaStyle: {}
+                }]
+            };
+            charts.humidity.setOption(option);
+        }
+
+        // Update rainfall chart
+        function updateRainfallChart(data) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: data.dates },
+                yAxis: { type: 'value', name: 'Rainfall(mm)' },
+                series: [{
+                    name: 'Rainfall',
+                    type: 'bar',
+                    data: data.rainfall
+                }]
+            };
+            charts.rainfall.setOption(option);
+        }
+
+        // Update air quality chart
+        function updateAQIChart(data) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: data.dates },
+                yAxis: { type: 'value', name: 'AQI' },
+                series: [{
+                    name: 'AQI',
+                    type: 'line',
+                    data: data.aqi
+                }]
+            };
+            charts.aqi.setOption(option);
+        }
+
+        // Start application
+        init();
+    </script>
+</body>
+</html> 

@@ -1,0 +1,483 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Prediction Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            padding: 16px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: calc(100vh - 32px);
+        }
+        .top-row {
+            display: flex;
+            gap: 16px;
+            min-height: 180px;
+            max-height: 180px;
+        }
+        .charts-container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 16px;
+            min-height: 0;
+            height: calc(100vh - 220px);
+        }
+        .card {
+            background: #fff;
+            border-radius: 4px;
+            box-shadow: 0 2px 12px 0 rgba(0,0,0,.1);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .card-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            color: #333;
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 42px;
+        }
+        .card-body {
+            padding: 12px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .btn {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:hover {
+            background: #40a9ff;
+        }
+        .city-select {
+            width: 200px;
+            padding: 8px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .prediction-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-top: 8px;
+            height: calc(100% - 20px);
+            overflow-y: auto;
+        }
+        .prediction-item {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 4px;
+            height: fit-content;
+        }
+        .prediction-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #1890ff;
+            font-size: 13px;
+        }
+        .prediction-item p {
+            margin: 2px 0;
+            color: #666;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .chart-container {
+            flex: 1;
+            width: 100%;
+            height: 100% !important;
+            min-height: 0;
+        }
+        .cached-notice {
+            color: #666;
+            font-size: 12px;
+            margin: 4px 0;
+            padding: 0 12px;
+        }
+        #predictionResult {
+            height: 100%;
+            overflow-y: auto;
+            padding: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-row">
+            <div class="card" style="width: 240px;">
+                <div class="card-header">
+                    <span>Weather Prediction Analysis</span>
+                </div>
+                <div class="card-body">
+                    <select id="citySelect" class="city-select"></select>
+                    <button class="btn" style="width: 100%; margin-top: 12px;" onclick="startPrediction()">Start Prediction</button>
+                </div>
+            </div>
+            <div class="card" style="flex: 1;">
+                <div class="card-header">Prediction Result</div>
+                <div class="card-body" style="padding: 12px;">
+                    <div id="predictionResult"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="card">
+                <div class="card-header">Temperature Trend Analysis</div>
+                <div class="card-body">
+                    <div id="temperatureChart" class="chart-container"></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Humidity Change Trend</div>
+                <div class="card-body">
+                    <div id="humidityChart" class="chart-container"></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Rainfall Statistics</div>
+                <div class="card-body">
+                    <div id="rainfallChart" class="chart-container"></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Air Quality Index</div>
+                <div class="card-body">
+                    <div id="accuracyChart" class="chart-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'js/echarts.min.js' %}"></script>
+    <script>
+        let charts = {};
+
+        // Load cities list
+        function loadCities() {
+            fetch('/api/cities/')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('citySelect');
+                       // 清空现有选项
+                    select.innerHTML = '';
+                    // 添加新选项
+                    data.forEach(city => {
+                        const option = document.createElement('option');
+                        option.value = city;
+                        option.textContent = city;
+                        select.appendChild(option);
+                    });
+                });
+        }
+
+        // Start prediction
+        function startPrediction() {
+            const city = document.getElementById('citySelect').value;
+            const resultDiv = document.getElementById('predictionResult');
+            resultDiv.innerHTML = 'Predicting...';
+
+            fetch(`/predict/analyze/${city}/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    resultDiv.innerHTML = `<div style="color: red;">${data.error}</div>`;
+                } else {
+                    displayPredictionResults(data.prediction, data.is_cached);
+                    updateCharts(data);
+                }
+            })
+            .catch(error => {
+                resultDiv.innerHTML = `<div style="color: red;">Prediction failed: ${error}</div>`;
+            });
+        }
+
+        // Display prediction results
+        function displayPredictionResults(prediction, isCached) {
+            const resultDiv = document.getElementById('predictionResult');
+            resultDiv.innerHTML = `
+                ${isCached ? '<div class="cached-notice">（Using existing prediction data）</div>' : ''}
+                <div class="prediction-grid">
+                    <div class="prediction-item">
+                        <strong>Prediction Time</strong>
+                        <p>${prediction.prediction_time}</p>
+                    </div>
+                    <div class="prediction-item">
+                        <strong>Temperature</strong>
+                        <p>Average: ${prediction.temperature_avg}℃</p>
+                        <p>Max: ${prediction.temperature_max}℃</p>
+                        <p>Min: ${prediction.temperature_min}℃</p>
+                    </div>
+                    <div class="prediction-item">
+                        <strong>Humidity</strong>
+                        <p>${prediction.humidity}%</p>
+                    </div>
+                    <div class="prediction-item">
+                        <strong>Rainfall</strong>
+                        <p>Probability: ${prediction.rainfall_probability}%</p>
+                        ${prediction.rainfall_amount ? `<p>Expected: ${prediction.rainfall_amount}mm</p>` : ''}
+                    </div>
+                    <div class="prediction-item">
+                        <strong>Air Quality</strong>
+                        <p>AQI: ${prediction.aqi_prediction}</p>
+                        <p>${prediction.air_quality}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update charts
+        function updateCharts(data) {
+            // Initialize charts (if not already initialized)
+            if (!charts.temperature) {
+                charts.temperature = echarts.init(document.getElementById('temperatureChart'));
+            }
+            if (!charts.humidity) {
+                charts.humidity = echarts.init(document.getElementById('humidityChart'));
+            }
+            if (!charts.rainfall) {
+                charts.rainfall = echarts.init(document.getElementById('rainfallChart'));
+            }
+            if (!charts.aqi) {
+                charts.aqi = echarts.init(document.getElementById('accuracyChart'));
+            }
+
+            // Update temperature trend chart
+            const temperatureOption = {
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['Historical Temperature', 'Predicted Temperature'] },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { 
+                    type: 'category', 
+                    data: [...data.historical.dates, data.prediction.prediction_time],
+                    axisLabel: { rotate: 45 }
+                },
+                yAxis: { type: 'value', name: 'Temperature(℃)' },
+                series: [
+                    {
+                        name: 'Historical Temperature',
+                        type: 'line',
+                        data: data.historical.temps,
+                        itemStyle: { color: '#52c41a' }
+                    },
+                    {
+                        name: 'Predicted Temperature',
+                        type: 'line',
+                        data: [...Array(data.historical.temps.length).fill(null), data.prediction.temperature_avg],
+                        itemStyle: { color: '#ff4d4f' },
+                        lineStyle: { type: 'dashed' },
+                        symbol: 'circle',
+                        symbolSize: 8
+                    }
+                ]
+            };
+            charts.temperature.setOption(temperatureOption);
+
+            // Update humidity trend chart
+            const humidityOption = {
+                tooltip: { trigger: 'axis' },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { 
+                    type: 'category', 
+                    data: [...data.historical.dates, data.prediction.prediction_time],
+                    axisLabel: { rotate: 45 }
+                },
+                yAxis: { type: 'value', name: 'Humidity(%)' },
+                series: [
+                    {
+                        name: 'Historical Humidity',
+                        type: 'line',
+                        data: data.historical.humidity,
+                        areaStyle: { opacity: 0.3 },
+                        itemStyle: { color: '#1890ff' }
+                    },
+                    {
+                        name: 'Predicted Humidity',
+                        type: 'line',
+                        data: [...Array(data.historical.humidity.length).fill(null), data.prediction.humidity],
+                        itemStyle: { color: '#722ed1' },
+                        lineStyle: { type: 'dashed' },
+                        symbol: 'circle',
+                        symbolSize: 8
+                    }
+                ]
+            };
+            charts.humidity.setOption(humidityOption);
+
+            // Update rainfall chart
+            const rainfallOption = {
+                tooltip: { 
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        const value = params[0].value === null ? 'No data' : params[0].value + 'mm';
+                        return `${params[0].name}<br/>${params[0].seriesName}: ${value}`;
+                    }
+                },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { 
+                    type: 'category', 
+                    data: [...data.historical.dates, data.prediction.prediction_time],
+                    axisLabel: { rotate: 45 }
+                },
+                yAxis: { 
+                    type: 'value', 
+                    name: 'Rainfall(mm)',
+                    min: 0,
+                    minInterval: 1
+                },
+                series: [
+                    {
+                        name: 'Historical Rainfall',
+                        type: 'bar',
+                        data: data.historical.rainfall,
+                        itemStyle: { color: '#13c2c2', opacity: 0.8 }
+                    },
+                    {
+                        name: 'Predicted Rainfall',
+                        type: 'bar',
+                        data: [...Array(data.historical.rainfall.length).fill(null), data.prediction.rainfall_amount],
+                        itemStyle: { color: '#faad14', opacity: 0.8 }
+                    }
+                ]
+            };
+            charts.rainfall.setOption(rainfallOption);
+
+            // Update air quality chart
+            const aqiOption = {
+                tooltip: { 
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        if (params[0].value === null) return params[0].name + '<br/>No data';
+                        return params[0].name + '<br/>AQI: ' + params[0].value;
+                    }
+                },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { 
+                    type: 'category', 
+                    data: [...data.historical.dates, data.prediction.prediction_time],
+                    axisLabel: { rotate: 45 }
+                },
+                yAxis: { 
+                    type: 'value', 
+                    name: 'AQI',
+                    min: 0,
+                    max: 500,
+                    splitLine: { show: true, lineStyle: { type: 'dashed' } }
+                },
+                series: [
+                    {
+                        name: 'Historical AQI',
+                        type: 'line',
+                        data: data.historical.aqi,
+                        itemStyle: { color: '#722ed1' },
+                        areaStyle: {
+                            color: {
+                                type: 'linear',
+                                x: 0, y: 0, x2: 0, y2: 1,
+                                colorStops: [
+                                    { offset: 0, color: 'rgba(114, 46, 209, 0.3)' },
+                                    { offset: 1, color: 'rgba(114, 46, 209, 0.1)' }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        name: 'Predicted AQI',
+                        type: 'line',
+                        data: [...Array(data.historical.aqi.length).fill(null), data.prediction.aqi_prediction],
+                        itemStyle: { color: '#ff4d4f' },
+                        lineStyle: { type: 'dashed' },
+                        symbol: 'circle',
+                        symbolSize: 8
+                    }
+                ],
+                markLine: {
+                    silent: true,
+                    data: [
+                        { yAxis: 50, name: 'Good', lineStyle: { color: '#52c41a' }, label: { color: '#52c41a' } },
+                        { yAxis: 100, name: 'Moderate', lineStyle: { color: '#faad14' }, label: { color: '#faad14' } },
+                        { yAxis: 150, name: 'Unhealthy for Sensitive Groups', lineStyle: { color: '#ff4d4f' }, label: { color: '#ff4d4f' } }
+                    ]
+                }
+            };
+            charts.aqi.setOption(aqiOption);
+
+            // Listen for window resize
+            window.addEventListener('resize', () => {
+                Object.values(charts).forEach(chart => chart.resize());
+            });
+        }
+
+        // Initialize charts after page load
+        window.addEventListener('load', () => {
+            // Pre-initialize all charts
+            charts.temperature = echarts.init(document.getElementById('temperatureChart'));
+            charts.humidity = echarts.init(document.getElementById('humidityChart'));
+            charts.rainfall = echarts.init(document.getElementById('rainfallChart'));
+            charts.aqi = echarts.init(document.getElementById('accuracyChart'));
+
+            // Set base configuration
+            const baseOption = {
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                tooltip: { trigger: 'axis' }
+            };
+            Object.values(charts).forEach(chart => chart.setOption(baseOption));
+        });
+
+        // Get CSRF Token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // Initialize
+        loadCities();
+    </script>
+</body>
+</html> 

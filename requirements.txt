@@ -1,0 +1,12 @@
+Django==5.2.9
+django-simpleui
+mysqlclient==2.2.4 
+Pillow==11.3.0
+requests==2.32.4
+scikit-learn==1.6.1
+DrissionPage==4.1.0.17
+selenium==4.28.1
+django-widget-tweaks==1.5.0
+django-import-export==4.3.3
+djangorestframework==3.16.0
+pandas==2.3.0

@@ -1,0 +1,183 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'admin/css/dashboard.css' %}">
+    <!-- Local ECharts import -->
+    <script src="{% static 'js/echarts.min.js' %}"></script>
+    <!-- Local Element UI import -->
+    <link rel="stylesheet" href="{% static 'css/index.css' %}">
+    <script src="{% static 'js/vue.js' %}"></script>
+    <script src="{% static 'js/element-ui/index.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div id="app">
+    <el-row :gutter="20" style="margin-bottom: 20px;">
+        <el-col :span="8">
+            <el-card>
+                <div slot="header">
+                    <span>City Selection</span>
+                </div>
+                <el-select v-model="selectedCity" placeholder="Please select a city" @change="updateCharts">
+                    <el-option
+                        v-for="city in cities"
+                        :key="city"
+                        :label="city"
+                        :value="city">
+                    </el-option>
+                </el-select>
+            </el-card>
+        </el-col>
+        <el-col :span="16">
+            <el-card>
+                <div slot="header">
+                    <span>Latest Weather Data</span>
+                </div>
+                <el-carousel height="150px" direction="vertical" :autoplay="true">
+                    <el-carousel-item v-for="item in latestData" :key="item.city">
+                        <h3>[[ item.city ]] - [[ item.collection_time ]]</h3>
+                        <p>Temperature: [[ item.temperature_avg ]]℃ | Humidity: [[ item.humidity ]]% | [[ item.air_quality ]]</p>
+                    </el-carousel-item>
+                </el-carousel>
+            </el-card>
+        </el-col>
+    </el-row>
+
+    <el-row :gutter="20">
+        <el-col :span="12">
+            <el-card>
+                <div slot="header">
+                    <span>Temperature Trend</span>
+                </div>
+                <div id="temperatureChart" style="height: 400px;"></div>
+            </el-card>
+        </el-col>
+        <el-col :span="12">
+            <el-card>
+                <div slot="header">
+                    <span>Humidity Trend</span>
+                </div>
+                <div id="humidityChart" style="height: 400px;"></div>
+            </el-card>
+        </el-col>
+    </el-row>
+
+    <el-row :gutter="20" style="margin-top: 20px;">
+        <el-col :span="12">
+            <el-card>
+                <div slot="header">
+                    <span>Rainfall Statistics</span>
+                </div>
+                <div id="rainfallChart" style="height: 400px;"></div>
+            </el-card>
+        </el-col>
+        <el-col :span="12">
+            <el-card>
+                <div slot="header">
+                    <span>Air Quality Index</span>
+                </div>
+                <div id="aqiChart" style="height: 400px;"></div>
+            </el-card>
+        </el-col>
+    </el-row>
+</div>
+
+<!-- Bootstrap Bundle with Popper -->
+<script src="{% static 'js/bootstrap.bundle.min.js'  %}"></script>
+
+<script>
+new Vue({
+    delimiters: ['[[', ']]'],
+    el: '#app',
+    data: {
+        selectedCity: 'Beijing',
+        cities: [],
+        latestData: [],
+        charts: {
+            temperature: null,
+            humidity: null,
+            rainfall: null,
+            aqi: null
+        }
+    },
+    mounted() {
+        this.initCharts();
+        this.loadCities();
+        this.loadLatestData();
+    },
+    methods: {
+        initCharts() {
+            this.charts.temperature = echarts.init(document.getElementById('temperatureChart'));
+            this.charts.humidity = echarts.init(document.getElementById('humidityChart'));
+            this.charts.rainfall = echarts.init(document.getElementById('rainfallChart'));
+            this.charts.aqi = echarts.init(document.getElementById('aqiChart'));
+            this.updateCharts();
+        },
+        loadCities() {
+            fetch('/api/cities/')
+                .then(response => response.json())
+                .then(data => {
+                    this.cities = data;
+                });
+        },
+        loadLatestData() {
+            fetch('/api/latest_weather/')
+                .then(response => response.json())
+                .then(data => {
+                    this.latestData = data;
+                });
+        },
+        updateCharts() {
+            // Get data for selected city
+            fetch(`/api/weather_data/${this.selectedCity}/`)
+                .then(response => response.json())
+                .then(data => {
+                    this.updateTemperatureChart(data);
+                    this.updateHumidityChart(data);
+                    this.updateRainfallChart(data);
+                    this.updateAQIChart(data);
+                });
+        },
+        updateTemperatureChart(data) {
+            const option = {
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['Max Temperature', 'Min Temperature', 'Avg Temperature']
+                },
+                xAxis: {
+                    type: 'category',
+                    data: data.dates
+                },
+                yAxis: {
+                    type: 'value',
+                    name: 'Temperature(℃)'
+                },
+                series: [
+                    {
+                        name: 'Max Temperature',
+                        type: 'line',
+                        data: data.max_temps
+                    },
+                    {
+                        name: 'Min Temperature',
+                        type: 'line',
+                        data: data.min_temps
+                    },
+                    {
+                        name: 'Avg Temperature',
+                        type: 'line',
+                        data: data.avg_temps
+                    }
+                ]
+            };
+            this.charts.temperature.setOption(option);
+        },
+        // ... Other chart update methods are similar
+    }
+});
+</script>
+{% endblock %} 

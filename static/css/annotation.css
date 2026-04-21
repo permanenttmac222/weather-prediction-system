@@ -1,0 +1,101 @@
+/* Annotation container style */
+#annotation-container {
+    position: relative;
+    overflow: auto;
+    max-height: 70vh;
+    border: 1px solid #ddd;
+    background-color: #f8f9fa;
+}
+
+/* Annotation canvas style */
+#annotation-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: all;
+}
+
+/* Annotation box style */
+.annotation-box {
+    position: absolute;
+    border: 2px solid;
+    background-color: rgba(255, 255, 255, 0.1);
+    cursor: move;
+    pointer-events: all;
+}
+
+/* Selected annotation box style */
+.annotation-box.selected {
+    border-width: 3px;
+    border-style: dashed;
+    z-index: 1000;
+}
+
+/* Resize handles */
+.resize-handle {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background-color: white;
+    border: 2px solid black;
+    border-radius: 50%;
+    pointer-events: all;
+    z-index: 101;
+}
+
+.resize-handle.nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.resize-handle.ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.resize-handle.sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.resize-handle.se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+
+/* Label style */
+.annotation-label {
+    position: absolute;
+    top: -20px;
+    left: 0;
+    background-color: inherit;
+    color: white;
+    padding: 0 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+/* Color box style */
+.color-box {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 8px;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+
+/* Annotation list item style */
+#annotation-list .list-group-item {
+    padding: 0.5rem 1rem;
+}
+
+/* Label list item style */
+#label-list .list-group-item {
+    padding: 0.5rem 1rem;
+}
+
+/* Image style */
+#annotation-image {
+    display: block;
+    max-width: 100%;
+    transition: transform 0.2s ease;
+}
+
+/* Selected list item */
+#annotation-list .list-group-item.active {
+    background-color: #f8f9fa;
+    border-color: #dee2e6;
+    color: #212529;
+    font-weight: bold;
+} 
